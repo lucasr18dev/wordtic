@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Baggit - Wordtic</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;800&display=swap" />
+<style>
+  /* No Windows, "Helvetica" vira Arial; por isso Inter Tight vem antes dela. */
+  /* --hue, --hue2 e --on-hue vêm do desafio (HUES); menus ficam em preto e branco. */
+  :root { --paper: #fafafa; --ink: #0b0b0c; --on-ink: #fafafa; --soft: #404547; --accent: var(--hue); --on-accent: var(--on-hue); --beam: var(--hue); font: 500 16px/1.2 "Helvetica Neue", "Inter Tight", Helvetica, Arial, sans-serif; }
+  :root.deep { --accent: var(--hue2); --on-accent: #0b0b0c; --beam: var(--hue2); } /* marinho some ao lado do preto */
+  :root.hit { --paper: var(--hue); --ink: var(--on-hue); --accent: #fafafa; --on-accent: #0b0b0c; --beam: #fafafa; }
+  :root.hit.deep { --on-ink: #0b0b0c; --accent: #ffb15d; }
+  :root.win { --paper: #0b0b0c; --ink: #fafafa; --on-ink: #0b0b0c; --soft: #999; }
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  body { overflow-x: clip; background: var(--paper); color: var(--ink); letter-spacing: -.01em; }
+  button { font: inherit; letter-spacing: inherit; color: inherit; background: none; border: 0; border-radius: 0; padding: 0; text-align: left; cursor: pointer; }
+  a { color: inherit; text-decoration: none; }
+  :is(a, button, #board button):focus-visible { outline: 3px solid var(--ink); outline-offset: -3px; box-shadow: inset 0 0 0 6px var(--on-ink); }
+  main, section { max-width: 560px; margin: auto; padding: 14px 16px 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+
+  header { container-type: inline-size; display: grid; grid-template-columns: 1fr auto; font-weight: 800; }
+  h1 { grid-column: 1 / -1; font-size: 28.6cqw; display: flex; flex-wrap: wrap; }
+  h1 svg { flex: none; height: .745em; margin: .03em 0 .07em; overflow: visible; fill: url(#beam); }
+  #say { border-top: 6px solid; padding-top: 8px; min-height: calc(3.6em + 14px); text-wrap: balance; }
+  #say.no { font-weight: 800; }
+
+  #board { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); touch-action: none; user-select: none; -webkit-user-select: none; }
+  #board > * { position: relative; aspect-ratio: 1; display: grid; place-items: center; container-type: inline-size; border: 1.5px solid var(--paper); }
+  #board button { background: color-mix(in srgb, var(--ink) 9%, var(--paper)); }
+  #board button.set { background: var(--ink); color: var(--on-ink); }
+  #board button.draft { background: var(--accent); color: var(--on-accent); }
+  #board button::before { content: ''; position: absolute; inset: -1.5px; background: linear-gradient(var(--a, 90deg), var(--c1, transparent), var(--c2, transparent)); opacity: var(--glow, 0); }
+  #board b { position: relative; font-size: 78cqw; font-weight: 800; line-height: 1; letter-spacing: -.04em; }
+  .hit #board button:not(.set, .draft) { background: color-mix(in srgb, #fafafa 45%, var(--paper)); }
+  #board .hole { font-style: normal; font-size: 1.6rem; font-weight: 800; }
+
+  #words { display: flex; flex-wrap: wrap; column-gap: 14px; }
+  #words button { font-size: 1.5rem; font-weight: 800; letter-spacing: -.045em; line-height: 40px; }
+  #words sup { display: inline-block; font-size: .8rem; font-weight: 500; letter-spacing: 0; margin-left: 2px; vertical-align: 1em; line-height: 0; }
+  #words .used { text-decoration: line-through; text-decoration-thickness: 2px; }
+  #words [aria-pressed=true] { background: var(--accent); color: var(--on-accent); box-shadow: 0 0 0 4px var(--accent); }
+
+  footer { display: grid; grid-template-columns: 1fr 1fr; align-items: end; border-top: 6px solid; padding-top: 8px; }
+  #score { font-size: 4rem; font-weight: 800; line-height: .8; letter-spacing: -.065em; margin-left: -.04em; }
+  #next { background: var(--ink); color: var(--on-ink); font-weight: 800; font-size: 1.1rem; padding: 0 12px; height: 48px; }
+  #next:disabled { opacity: .3; cursor: default; }
+
+  section { min-height: 100dvh; grid-template-rows: auto auto 1fr; }
+  #verdict { outline: 0; margin-top: .07em; }
+  #home h1 { font-size: 42cqw; }
+  .lead { border-top: 6px solid; padding-top: 8px; font-size: 1.25rem; text-wrap: balance; }
+  nav { align-self: end; }
+  .copy { font-size: .8rem; }
+  nav a { display: block; border-top: 6px solid; padding: 8px 0 14px; font-size: 3rem; font-weight: 800; letter-spacing: -.055em; line-height: 1; }
+  nav small, .copy { color: var(--soft); }
+  nav small { display: block; margin-top: 6px; font-size: 1rem; font-weight: 500; letter-spacing: -.01em; }
+  #home nav a:first-child, #home nav a:first-child small { background: var(--ink); color: var(--on-ink); }
+  #home nav a:first-child { padding-inline: 10px; }
+  #home nav a:first-child small { background: none; }
+  #points { font-size: 58cqw; line-height: .8; letter-spacing: -.065em; margin: .1em 0 .04em -.04em; grid-column: 1 / -1; }
+  #goals { list-style: none; padding: 0; margin-top: 14px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
+  #goals li { background: color-mix(in srgb, var(--ink) 14%, var(--paper)); padding: 10px; }
+  #goals svg { display: block; width: 44px; margin-bottom: 8px; fill: currentColor; }
+  #goals .won { background: var(--ink); color: var(--on-ink); }
+  #goals small { display: block; font-size: 1rem; font-weight: 800; }
+
+  #fx { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 9; }
+  #fx b { position: absolute; display: grid; place-items: center; font-weight: 800; line-height: 1; }
+  :root.wipe::view-transition-old(root), :root.wipe::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    #home nav a:first-child { background: linear-gradient(100deg, #0b0b0c, #404547, #0b0b0c, #0b0b0c) 0 / 300% 100%; animation: flow 5s linear infinite; }
+    #words [aria-pressed=true] { background: linear-gradient(100deg, var(--accent), color-mix(in srgb, var(--accent) 75%, #fafafa), var(--accent), var(--accent)) 0 / 300% 100%; animation: flow 3s linear infinite; }
+    .win #points { background: linear-gradient(100deg, #fafafa 35%, #999, #fafafa 65%) 100% / 400% 100%; background-clip: text; -webkit-background-clip: text; color: transparent; animation: flow 4s linear infinite reverse; }
+    nav a, #words button { transition: translate .15s cubic-bezier(.2, 0, 0, 1); }
+    nav a:hover { translate: 12px; }
+    :is(#next, nav a, #words button):active { scale: .96; }
+  }
+  @keyframes flow { from { background-position-x: 0; } to { background-position-x: 150%; } }
+
+  @media (min-width: 900px) {
+    section { max-width: 1400px; padding: 32px; }
+    #home h1 { font-size: min(28.6cqw, 60vh); }
+    #home nav { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    #end { grid-template: 1fr auto / 1fr 1fr; column-gap: 48px; }
+    #end header { grid-row: 1 / 3; }
+    #end .copy { grid-column: 1 / -1; }
+    #goals { align-self: start; }
+    main { max-width: 1400px; min-height: 100vh; padding: 32px; column-gap: 48px; grid-template: auto auto 1fr auto / minmax(0, 1fr) min(50vw, 100vh - 64px); }
+    #board { grid-area: 1 / 2 / -1; align-self: start; }
+    #words { align-content: start; }
+    #say { font-size: 1.25rem; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position: absolute" aria-hidden="true">
+  <linearGradient id="beam" gradientUnits="userSpaceOnUse" x1="-1800" x2="-300" y1="0" y2="-500">
+    <stop stop-color="var(--ink)" /><stop offset=".35" stop-color="var(--beam)" /><stop offset=".6" stop-color="var(--hue2)" /><stop offset="1" stop-color="var(--ink)" />
+  </linearGradient>
+</svg>
+<section id="home" hidden>
+  <header><p>Baggit</p><p class="label"></p><h1 aria-label="Wordtic" data-logo="Word tic"></h1></header>
+  <p class="lead">Cada palavra é uma peça. Desenhe todas as que couberem na mala, uma célula por letra.</p>
+  <nav>
+    <a href="?diario">Diário<small>O mesmo jogo para todo mundo, hoje.</small></a>
+    <a class="random">Aleatório<small>Um jogo diferente a cada vez.</small></a>
+  </nav>
+  <p class="copy">© 2026 LittleLucas. Todos os direitos reservados.</p>
+</section>
+
+<main id="game" hidden>
+  <header><a href="?">← Baggit</a><p class="label"></p><h1 aria-label="Wordtic" data-logo="Wordtic"></h1></header>
+  <p id="say" aria-live="polite"></p>
+  <div id="board" role="group" aria-label="Mala"></div>
+  <div id="words" role="group" aria-label="Palavras"></div>
+  <footer><output id="score" aria-label="Pontos" aria-live="off"></output><button id="next">Fechar a mala</button></footer>
+</main>
+
+<section id="end" hidden>
+  <header><p>Baggit Wordtic</p><p class="label"></p><h1 id="verdict" tabindex="-1"></h1><p id="points"></p></header>
+  <div>
+    <p class="lead" id="summary"></p>
+    <ol id="goals"></ol>
+  </div>
+  <nav>
+    <a id="retry">Jogar de novo</a>
+    <a class="random">Jogo aleatório</a>
+    <a href="?">Início</a>
+  </nav>
+  <p class="copy">© 2026 LittleLucas. Todos os direitos reservados.</p>
+</section>
+
+<script type="module">
+import { DAYS } from './dias.js';
+import { LOGO } from './logo.js';
+
+const $ = id => document.getElementById(id);
+const TAX = .2;
+const STAR = 'M50 2 61.8 38.2H100L69.1 60.6 80.9 97 50 74.5 19.1 97 30.9 60.6 0 38.2H38.2Z';
+const RULE = 'Letras iguais de palavras diferentes não se tocam.';
+
+// shortcut: o dia vem do relógio do aparelho (fuso de Brasília); use a hora do servidor se valer placar.
+const today = Math.floor((Date.now() - 3 * 36e5) / 864e5);
+const START = Date.parse('2026-12-28') / 864e5;
+const HUES = [ // [cor do imprevisto, par do gradiente, texto por cima]
+  ['#e85c41', '#ffb15d', '#0b0b0c'], ['#1b3360', '#52bad5', '#fafafa'], ['#ffb15d', '#e85c41', '#0b0b0c'],
+  ['#52bad5', '#00bf8f', '#0b0b0c'], ['#00bf8f', '#ffb15d', '#0b0b0c']
+];
+const DAILY = 100; // os primeiros do lote são do Diário; os outros, do Aleatório, para ninguém ver o de amanhã
+
+// Cada jogo é um endereço: ?diario ou ?jogo=123. Sem um deles válido, é a tela de início.
+const query = new URLSearchParams(location.search);
+const daily = query.has('diario'), number = Number(query.get('jogo'));
+const playing = daily || (number >= DAILY && number in DAYS);
+const seed = playing && !daily ? number : Math.max(0, today - START) % DAILY;
+const { mask, hole, words, best } = DAYS[seed];
+const [hue, hue2, onHue] = HUES[seed % HUES.length]; // em rodízio, dois dias seguidos nunca repetem a cor
+for (const [name, color] of Object.entries({ '--hue': hue, '--hue2': hue2, '--on-hue': onHue })) document.documentElement.style.setProperty(name, color);
+document.documentElement.classList.toggle('deep', onHue === '#fafafa');
+const value = Object.fromEntries(words);
+const cols = mask[0].length;
+const live = new Set([...mask.join('')].flatMap((ch, i) => ch === '#' ? [i] : []));
+const placed = new Map(); // palavra -> células, na ordem das letras
+let fx = {}; // os efeitos de juice.js, se carregarem
+let phase = 1, brought = [], armed = null, draft = [], drawing = false;
+
+const near = i => [i - cols, i + cols, ...(i % cols ? [i - 1] : []), ...((i + 1) % cols ? [i + 1] : [])].filter(n => live.has(n));
+const wordAt = i => [...placed.keys()].find(w => placed.get(w).includes(i));
+const letterAt = i => { const w = wordAt(i); return w && w[placed.get(w).indexOf(i)]; };
+const sum = list => list.reduce((total, w) => total + value[w], 0);
+const score = () => {
+  const kept = sum([...placed.keys()]);
+  return phase === 1 ? kept : Math.max(0, kept - TAX * (sum(brought) - kept));
+};
+
+const cell = i => $('board').children[i];
+const logo = word => `<svg viewBox="0 -730 ${LOGO[word].w} 745" style="width: ${LOGO[word].w / 1000}em" aria-hidden="true">${LOGO[word].d.map(d => `<path d="${d}"/>`).join('')}</svg>`;
+
+function say(text, no = false) {
+  $('say').textContent = text;
+  $('say').classList.toggle('no', no);
+}
+
+function arm(word) {
+  placed.delete(word);
+  [armed, draft] = [word, []];
+  say(`${word}: desenhe ${word.length} células, uma por letra. ${RULE}`);
+}
+
+function extend(i) {
+  if (!live.has(i) || draft.includes(i) || wordAt(i)) return false;
+  const letter = armed[draft.length];
+  const rivals = near(i).filter(n => letterAt(n) === letter);
+  if (rivals.length) {
+    queueMicrotask(() => fx.refuse?.(cell(i), rivals.map(cell))); // efeito só depois do render de quem chamou
+    say(`${letter} não pode tocar outro ${letter}.`, true);
+    return false;
+  }
+  const from = draft.at(-1), path = draft;
+  draft.push(i);
+  queueMicrotask(() => fx.letter?.(cell(i), cell(from)));
+  say(RULE);
+  if (draft.length === armed.length) {
+    placed.set(armed, draft);
+    [armed, draft, drawing] = [null, [], false];
+    queueMicrotask(() => fx.word?.(path.map(cell)));
+  }
+  return true;
+}
+
+// Primeiro toque numa célula. Tocar numa palavra pronta a devolve à mão.
+function press(i) {
+  const owner = wordAt(i);
+  if (owner) arm(owner);
+  else if (!armed) say('Escolha primeiro uma palavra da lista.', true);
+  else {
+    drawing = true;
+    if (draft.includes(i)) draft.length = draft.indexOf(i) + 1;
+    else {
+      if (!near(i).includes(draft.at(-1))) draft = [];
+      extend(i);
+    }
+  }
+  render();
+}
+
+// Dedo rápido pula células: anda até ele em passos manhattan. Voltar pelo caminho apaga.
+function dragTo(i) {
+  if (draft.includes(i)) draft.length = draft.indexOf(i) + 1;
+  else if (!draft.length) extend(i);
+  else while (drawing && draft.at(-1) !== i) {
+    const last = draft.at(-1);
+    const dr = Math.floor(i / cols) - Math.floor(last / cols), dc = i % cols - last % cols;
+    if (!extend(last + (Math.abs(dr) > Math.abs(dc) ? Math.sign(dr) * cols : Math.sign(dc)))) break;
+  }
+  render();
+}
+
+function cellUnder({ clientX, clientY }) {
+  const box = $('board').getBoundingClientRect();
+  const c = Math.floor((clientX - box.left) / box.width * cols), r = Math.floor((clientY - box.top) / box.height * mask.length);
+  const i = r * cols + c;
+  return c >= 0 && c < cols && live.has(i) ? i : null;
+}
+
+$('board').onpointerdown = e => {
+  const i = cellUnder(e);
+  if (i === null || !e.isPrimary) return;
+  $('board').setPointerCapture(e.pointerId);
+  press(i);
+};
+$('board').onpointermove = e => {
+  const i = drawing ? cellUnder(e) : null;
+  if (i !== null && i !== draft.at(-1)) dragTo(i);
+};
+$('board').onpointerup = $('board').onpointercancel = () => { drawing = false; };
+$('board').onclick = e => { // só teclado: o ponteiro já foi tratado acima
+  const i = e.target.closest('button')?.dataset.i;
+  if (e.detail === 0 && i) { press(+i); drawing = false; }
+};
+
+$('words').onclick = e => {
+  const word = e.target.closest('button')?.dataset.word;
+  if (!word) return;
+  if (word === armed) { [armed, draft] = [null, []]; say(RULE); }
+  else arm(word);
+  render();
+};
+
+$('next').onclick = () => {
+  if (phase === 2) return finish();
+  phase = 2;
+  [armed, draft] = [null, []];
+  brought = [...placed.keys()];
+  const gone = hole.map(([r, c]) => r * cols + c);
+  const fallen = brought.filter(w => placed.get(w).some(i => gone.includes(i)));
+  const loose = fallen.flatMap(w => placed.get(w));
+  fallen.forEach(w => placed.delete(w));
+  gone.forEach(i => live.delete(i));
+  const show = () => {
+    say(`Imprevisto: ${hole.length} células somem. Redesenhe o que caiu: deixar uma palavra custa 1/5 do valor.`);
+    render();
+  };
+  fx.hit ? fx.hit(gone.map(cell), loose.map(cell), show) : show();
+};
+
+// Uma estrela já é vitória.
+function finish() {
+  const goals = [.6, .83, .95].map(part => Math.ceil(best * part));
+  const stars = goals.filter(goal => score() >= goal).length;
+  const show = () => {
+    document.documentElement.classList.remove('hit');
+    document.documentElement.classList.toggle('win', stars > 0);
+    $('game').hidden = true;
+    $('end').hidden = false;
+    const verdict = stars ? 'Vitória' : 'Quase';
+    $('verdict').innerHTML = logo(verdict);
+    $('verdict').ariaLabel = verdict;
+    $('points').textContent = score();
+    $('summary').textContent = `${stars} de 3 estrelas. ` + (score() === best ? 'Mala perfeita: é o máximo possível.'
+      : stars ? `O máximo possível era ${best}.` : `A primeira pede ${goals[0]} pontos.`);
+    $('goals').innerHTML = goals.map((goal, i) => `<li class="${i < stars ? 'won' : ''}"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="${STAR}"/></svg><small>${goal} pontos</small></li>`).join('');
+    scrollTo(0, 0);
+    $('verdict').focus();
+  };
+  fx.finish ? fx.finish($('next'), show, { stars, points: score(), letters: [...placed.keys()].join('') }) : show();
+}
+
+function render() {
+  document.documentElement.classList.toggle('hit', phase === 2);
+  if (phase > 1) for (const [r, c] of hole) {
+    const spot = cell(r * cols + c);
+    if (spot.tagName === 'BUTTON') spot.replaceWith(Object.assign(document.createElement('i'), { className: 'hole', textContent: '×' }));
+  }
+  for (const i of live) {
+    const spot = cell(i);
+    const word = wordAt(i), path = word ? placed.get(word) : draft, k = path.indexOf(i);
+    const letter = k < 0 ? '' : (word ?? armed)[k];
+    spot.className = word ? 'set' : letter && 'draft';
+    spot.firstChild.textContent = letter;
+    spot.ariaLabel = `Linha ${Math.floor(i / cols) + 1}, coluna ${i % cols + 1}: ${letter || 'vazia'}`;
+    // Sem risco entre letras seguidas: é o risco que mostra por onde a palavra passa.
+    const linked = n => k >= 0 && (path[k - 1] === n || path[k + 1] === n);
+    spot.style.borderColor = [i - cols, i + 1, i + cols, i - 1].map(n => linked(n) ? 'transparent' : 'var(--paper)').join(' ');
+  }
+  for (const button of $('words').children) {
+    const { word } = button.dataset;
+    button.hidden = phase > 1 && !brought.includes(word);
+    button.className = placed.has(word) ? 'used' : '';
+    button.ariaPressed = word === armed;
+  }
+  fx.count ? fx.count($('score'), score()) : $('score').textContent = score();
+  $('next').textContent = phase === 1 ? 'Fechar a mala' : 'Seguir viagem';
+  $('next').disabled = phase === 1 && !placed.size;
+}
+
+const label = playing && !daily ? `Nº ${number}` : new Date(today * 864e5).toLocaleDateString('pt-BR', { timeZone: 'UTC' });
+for (const p of document.querySelectorAll('.label')) p.textContent = label;
+for (const a of document.querySelectorAll('.random')) a.href = `?jogo=${DAILY + Math.floor(Math.random() * (DAYS.length - DAILY))}`;
+$('retry').href = location.search;
+for (const h1 of document.querySelectorAll('[data-logo]')) h1.innerHTML = h1.dataset.logo.split(' ').map(logo).join('');
+$('board').style.setProperty('--cols', cols);
+$('board').innerHTML = [...mask.join('')].map((ch, i) => ch === '#' ? `<button data-i="${i}"><b></b></button>` : '<i></i>').join('');
+$('words').innerHTML = words.map(([w, v]) => `<button data-word="${w}">${w}<sup>${v}</sup></button>`).join('');
+say(`Desenhe palavras na mala. ${RULE} Ao fechar, vem um imprevisto.`);
+render();
+
+// Espera pouco pelos efeitos: GSAP lento, fora do ar ou dispensado pela pessoa não segura o jogo.
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const loading = import('./juice.js').then(module => { fx = module; }, () => {});
+  await Promise.race([loading, new Promise(done => setTimeout(done, 700))]);
+}
+const screen = $(playing ? 'game' : 'home');
+screen.hidden = false;
+fx.intro?.(screen);
+</script>
+</body>
+</html>

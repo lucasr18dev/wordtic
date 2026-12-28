@@ -1,0 +1,9 @@
+{
+  "name": "wordtic",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "gerar": "node gerar.js",
+    "test": "node --test test.js"
+  }
+}
