@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "start": "node server.js",
     "gerar": "node gerar.js",
     "test": "node --test test.js"
   }

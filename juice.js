@@ -14,7 +14,7 @@ const heat = at => {
   return gsap.utils.interpolate(document.documentElement.classList.contains('hit') ? [hue2, '#fafafa'] : [css.getPropertyValue('--hue'), hue2], at);
 };
 const { random } = gsap.utils;
-const SQUARE = 'M0 0H100V100H0Z';
+const SQUARE = 'M0 0H256V256H0Z';
 
 const layer = document.body.appendChild(document.createElement('div'));
 layer.id = 'fx';
@@ -68,7 +68,7 @@ export function letter(cell, from) {
 
 function glow(cell, from, to, angle, delay = 0) {
   gsap.set(cell, { '--c1': from, '--c2': to, '--a': `${angle}deg` });
-  gsap.timeline({ delay }).fromTo(cell, { '--glow': 0 }, { '--glow': 1, duration: .1 }).to(cell, { '--glow': 0, duration: .7, ease: 'power2.in' });
+  gsap.timeline({ delay }).fromTo(cell, { '--glow': 0 }, { '--glow': 1, duration: .1 }).to(cell, { '--glow': 0, duration: .35, ease: 'power2.in' });
 }
 
 // Palavra pronta: o gradiente corre pelo caminho desenhado, dobrando as esquinas com ele.
@@ -83,13 +83,15 @@ export function word(cells) {
   navigator.vibrate?.([12, 40, 24]);
 }
 
+// Palavra virada para a ordem de leitura: cada letra gira no lugar.
+export function turn(cells) {
+  gsap.fromTo(cells.map(cell => cell.firstChild), { xPercent: 0, yPercent: 0, scaleX: -1, scaleY: 1 }, { scaleX: 1, duration: .4, stagger: .05, ease: 'back.out(1.6)', overwrite: true });
+}
+
 export function refuse(cell, rivals) {
   if (gsap.isTweening(cell)) return; // o dedo parado em cima repete a recusa
   gsap.fromTo(cell, { x: -9 }, { x: 0, duration: .5, ease: 'elastic.out(1.4, .2)', clearProps: 'x' });
-  for (const rival of rivals) {
-    glow(rival, heat(0), heat(1), 135);
-    gsap.fromTo(rival, { scale: 1.2, zIndex: 2 }, { scale: 1, duration: .5, ease: 'elastic.out(1, .4)', clearProps: 'scale,zIndex' });
-  }
+  gsap.fromTo(rivals, { scale: 1.2 }, { scale: 1, duration: .5, ease: 'elastic.out(1, .4)', clearProps: 'scale' });
   navigator.vibrate?.(40);
 }
 
@@ -131,19 +133,20 @@ function wipe({ x, y }, update) {
   change.finished.finally(() => root.classList.remove('wipe'));
 }
 
-// Imprevisto: o vermelho nasce do buraco, e as palavras atingidas desabam.
+// Imprevisto: a mala trava e treme, a cor nasce do buraco, e as palavras atingidas desabam.
 export function hit(holes, fallen, update) {
   const spots = holes.map(center);
   const origin = { x: spots.reduce((sum, s) => sum + s.x, 0) / spots.length, y: spots.reduce((sum, s) => sum + s.y, 0) / spots.length };
   const loose = fallen.map(cell => [cell.textContent, center(cell)]);
   navigator.vibrate?.([60, 40, 120]);
-  wipe(origin, () => {
+  const burst = () => wipe(origin, () => {
     update();
     for (const [ch, spot] of loose) toss(ch, spot, 'var(--ink)', 'var(--on-ink)', { velocity: random(150, 480), angle: random(-130, -50), gravity: 1500 }, random(0, .25));
     gsap.from('#board .hole', { scale: 5, rotation: -180, opacity: 0, duration: .5, stagger: .06, ease: 'back.out(1.4)' });
     gsap.fromTo('#game', { x: -14 }, { x: 0, duration: .8, ease: 'elastic.out(1.3, .15)', clearProps: 'x' });
     pulse();
   });
+  gsap.fromTo('#board', { x: -3 }, { x: 3, duration: .05, repeat: 7, yoyo: true, ease: 'none', clearProps: 'x', onComplete: burst });
 }
 
 // Fim: Wordtic vira Vitória, letra por letra, e as letras da mala explodem uma vez por estrela.

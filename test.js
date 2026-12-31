@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeGrid, pack, best } from './solver.js';
+import { makeGrid, pack, best, fragile } from './solver.js';
 import { generate } from './gerar.js';
 import { DAYS } from './dias.js';
 
@@ -45,6 +45,18 @@ test('o solver concorda com a força bruta', () => {
     if (layout) { yes++; assertValid(layout, [a, b], grid); } else no++;
   }
   assert.ok(yes && no, 'o teste precisa ver casos que cabem e que não cabem');
+});
+
+test('a zona frágil contém o buraco, tem o dobro do tamanho e não muda', () => {
+  DAYS.forEach(({ mask, hole }, seed) => {
+    const grid = makeGrid(cellsOf(mask));
+    const gone = hole.map(([r, c]) => grid.list.findIndex(([y, x]) => y === r && x === c));
+    const zone = fragile(grid, gone, seed);
+    assert.ok(gone.every(i => zone.has(i)));
+    assert.equal(zone.size, hole.length * 2);
+    assert.ok([...zone].every(i => i in grid.list));
+    assert.deepEqual(zone, fragile(grid, gone, seed));
+  });
 });
 
 test('todo dia do lote tem solução com o valor anunciado, e o gerador é determinístico', () => {

@@ -29,6 +29,18 @@ export function pathsOf(grid, n) {
   return byFirst;
 }
 
+// Zona frágil: o buraco e outras tantas vizinhas. O sorteio parte da seed, então é a mesma para todo mundo.
+export function fragile(grid, hole, seed) {
+  const zone = new Set(hole);
+  for (let r = seed + 1; zone.size < hole.length * 2;) {
+    const edge = [...zone].flatMap(i => grid.near[i]).filter(i => !zone.has(i));
+    if (!edge.length) break;
+    r = r * 16807 % 2147483647;
+    zone.add(edge[r % edge.length]);
+  }
+  return zone;
+}
+
 // Encaixa TODAS as palavras sem encostar letras iguais: { palavra: caminho }, null se é impossível, undefined se desistiu.
 export function pack(words, grid) {
   let slack = grid.list.length - words.join('').length;
